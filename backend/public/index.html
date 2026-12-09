@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kafka Sandbox</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <script type="module" src="/assets/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Kafka Sandbox</h1>
+      <p class="topic"><code>sandbox-events</code><span>3 partitions</span></p>
+    </div>
+    <div class="stream" aria-live="polite">
+      <span id="connection" class="connection"><span class="dot"></span><span id="connection-label">SSE disconnected</span></span>
+      <span id="refresh-state">Idle</span>
+    </div>
+  </header>
+  <main class="dashboard">
+    <section class="panel" aria-labelledby="producer-heading">
+      <header class="panel-header">
+        <h2 id="producer-heading">Producer</h2>
+      </header>
+      <div class="panel-body">
+        <form id="producer" class="controls">
+          <label for="key">Partition key <span>optional</span></label>
+          <input id="key" placeholder="order-99" autocomplete="off">
+          <label for="payload">Message payload</label>
+          <input id="payload" placeholder="Hello Kafka" autocomplete="off">
+          <div class="actions">
+            <button class="primary" type="submit">Send Single (1)</button>
+            <button class="batch" type="button" id="send-batch">Send Batch (5)</button>
+          </div>
+          <p id="producer-status" class="status" role="status" hidden></p>
+        </form>
+        <div class="table-heading">
+          <div>
+            <h3>Sent from browser</h3>
+            <p>Session only <span aria-hidden="true">·</span> <span id="sent-count">0 sent</span></p>
+          </div>
+          <button type="button" id="clear-history" class="secondary" disabled>Clear local history</button>
+        </div>
+        <div class="table-wrap">
+          <table aria-label="Messages sent from this browser">
+            <thead><tr><th>Time</th><th>Key</th><th>Payload</th><th>Batch</th></tr></thead>
+            <tbody id="sent-rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="consumer-heading">
+      <header class="panel-header">
+        <h2 id="consumer-heading">Consumer memory</h2>
+        <button type="button" id="force-fetch" class="secondary">Force Fetch</button>
+      </header>
+      <div class="panel-body">
+        <div class="telemetry">
+          <div>
+            <h3>SSE refresh</h3>
+            <p>Pokes share a 1-second refresh window.</p>
+          </div>
+          <dl class="metrics">
+            <div><dt>Pokes</dt><dd id="pokes">0</dd></div>
+            <div><dt>Fetches</dt><dd id="fetches">0</dd></div>
+          </dl>
+        </div>
+        <div class="table-heading">
+          <div>
+            <h3>Received by Go consumer</h3>
+            <p id="received-count">0 of 50 stored</p>
+          </div>
+        </div>
+        <p id="consumer-status" class="status" role="status" hidden></p>
+        <div class="table-wrap">
+          <table aria-label="Messages received from Kafka">
+            <thead><tr><th>Part / Off</th><th>Key</th><th>Payload</th><th>Consumed</th></tr></thead>
+            <tbody id="received-rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

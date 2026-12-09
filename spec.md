@@ -11,28 +11,34 @@ The browser debounces incoming SSE signals over a 1-second window and executes a
 ---
 2. Infrastructure & Tech Stack (`docker-compose.yml`)
 Service	Image / Stack	Ports	Notes
-`kafka`	`apache/kafka:latest`	`9092` (internal)<br>`9094` (host)	Single-node KRaft mode (no Zookeeper). Auto-create topics disabled or explicitly initialized with 3 partitions.
-`app`	Go 1.23+ (`alpine` runtime)	`8080`	Labstack Echo v4 HTTP server + `segmentio/kafka-go` client. Serves static frontend assets from `/public`.
+`kafka`	`apache/kafka:4.3.1`	`9092` (internal)<br>`9094` (host loopback)	Single-node KRaft mode (no Zookeeper). The backend explicitly initializes the topic with 3 partitions.
+`app`	Go 1.27.5 (`alpine` runtime)	`8333` (host and container)	Labstack Echo v4 HTTP server + `segmentio/kafka-go` client. Serves the embedded frontend from `public/`.
 `kafka-ui` (optional)	`provectuslabs/kafka-ui`	`8081`	External visual inspection tool for verifying broker partitions, offsets, and consumer lag.
+
+Echo listens on `0.0.0.0:8333`. Docker Compose publishes `8333:8333`
+so a browser on another machine can open `http://<linux-machine-ip>:8333`.
+The Linux host firewall must allow TCP port 8333 from the browser's network.
+
 Repository Layout
 ```text
 kafka-sandbox/
-├── SPEC.md
+├── spec.md
 ├── docker-compose.yml
 ├── backend/
 │   ├── Dockerfile
 │   ├── go.mod
 │   ├── main.go                 # Echo setup, topic initialization, graceful shutdown
+│   ├── server.go               # API handlers and embedded frontend
 │   ├── internal/
 │   │   ├── kafka/
-│   │   │   ├── producer.go     # Batch kafka.Writer wrapper
-│   │   │   └── consumer.go     # Background kafka.Reader loop
+│   │   │   └── kafka.go        # Topic management, routing, writer and reader
 │   │   ├── store/
 │   │   │   └── ringbuffer.go   # Thread-safe in-memory slice (last 50 messages)
 │   │   └── sse/
 │   │       └── broker.go       # Client channel registry & poke broadcaster
 │   └── public/
-│       └── index.html          # Single-page UI (HTML/CSS/Vanilla JS)
+│       ├── index.html          # Single-page dashboard
+│       └── assets/             # CSS and vanilla JavaScript
 ```
 ---
 3. Kafka Configuration
@@ -61,7 +67,7 @@ Request Body (`202 Accepted`):
   }
   ```
 Validation: Reject empty `messages` arrays (`400 Bad Request`).
-Behavior: Maps each entry to a `kafka.Message{Key: []byte(m.Key), Value: []byte(m.Payload)}` and executes a single atomic `writer.WriteMessages(ctx, msgs...)` call.
+The handler maps each entry to a Kafka message and sends the list with one synchronous `writer.WriteMessages(ctx, msgs...)` call. Kafka acknowledges writes per partition.
 `GET /api/messages` (Fetch Consumed History)
 Returns the current contents of the in-memory ring buffer.
 Response (`200 OK`):
@@ -128,7 +134,7 @@ Reset `fetchTimer = null`.
 Execute `GET /api/messages`, increment the `Fetches` counter, and re-render the Consumer table.
 ---
 6. Acceptance Criteria & Milestones
-[ ] M1 — Infrastructure: `docker compose up` starts Kafka (KRaft) and the Echo server cleanly, auto-creating `sandbox-events` with 3 partitions.
+[ ] M1 — Infrastructure: `docker compose up` starts Kafka (KRaft) and the Echo server cleanly, auto-creating `sandbox-events` with 3 partitions. A browser on another machine can load the app at `http://<linux-machine-ip>:8333`.
 [ ] M2 — Single & Batch Loop: Typing a message and clicking `Send Single (1)` or `Send Batch (5)` writes to Kafka via `POST /api/messages` and populates the local Sent table.
 [ ] M3 — Key Routing Verification: Sending a batch of 5 with a Partition Key (e.g., `order-99`) routes all 5 records to the same partition (`P0`, `P1`, or `P2`) with consecutive offsets; sending a batch with an empty key distributes records across multiple partitions.
 [ ] M4 — Debounced Refresh: Sending a batch of 5 increments `Pokes` by 5 while coalescing into a single `GET /api/messages` fetch after 1 second.
