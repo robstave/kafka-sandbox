@@ -1,32 +1,38 @@
 # kafka-sandbox
 
-## Set up Codex Cloud
+Publish single messages or five-message batches, see where Kafka routes them,
+and watch the consumer table refresh through Server-Sent Events.
 
-From the repository root in the Cloud terminal, run:
+## Run on Linux
+
+From the repository root, start Kafka and the Echo app with Docker Compose.
+
+```bash
+docker compose up --build
+```
+
+The web app listens on `0.0.0.0:8333`. Open
+`http://<linux-machine-ip>:8333` in your browser. Allow inbound TCP port 8333
+from your browser's network if the Linux firewall filters that traffic.
+
+Echo creates the `sandbox-events` topic with three partitions and replication
+factor one. Kafka clients on the Linux host can connect to `localhost:9094`.
+The app connects to `kafka:9092` on the Compose network.
+
+## Run the Go app directly in Codex Cloud
+
+From the repository root, set up Go and start the standalone development broker.
 
 ```bash
 bash scripts/cloud-setup.sh
 source /workspace/.kafka-sandbox-cloud/activate-go.sh
 bash /workspace/.kafka-sandbox-cloud/start-kafka.sh
+cd backend
+go run .
 ```
 
-The setup script installs Go 1.27.5 with checksum verification and prepares
-Apache Kafka 4.3.1 using the managed Docker socket. It stores the toolchain,
-Go caches, and generated Compose files under `/workspace/.kafka-sandbox-cloud`.
+Source the activation file again in each new Go shell. The standalone broker
+and the full Compose stack both use host port 9094. Stop one before starting
+the other.
 
-The start script waits for a healthy single-node Kafka broker and verifies that
-`sandbox-events` has three partitions and replication factor one. Host clients
-connect to `localhost:9094`. Containers on the broker's Compose network use
-`kafka:9092`.
-
-Source the activation file in each new shell that needs Go. Run the start
-script in each new Cloud task that needs Kafka. Rerun setup if the generated
-files are missing. The application and its acceptance criteria are described
-in [the sandbox specification](spec.md).
-
-## Browser access on Linux
-
-The web app's specified listen address is `0.0.0.0:8333`, with
-`8333:8333` published by Docker Compose. Once the app is running, open
-`http://<linux-machine-ip>:8333` from your browser. Allow TCP port 8333
-from your browser's network if the Linux host firewall filters inbound traffic.
+See [the sandbox specification](spec.md) for the API and acceptance criteria.
