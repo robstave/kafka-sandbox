@@ -12,8 +12,13 @@ The browser debounces incoming SSE signals over a 1-second window and executes a
 2. Infrastructure & Tech Stack (`docker-compose.yml`)
 Service	Image / Stack	Ports	Notes
 `kafka`	`apache/kafka:latest`	`9092` (internal)<br>`9094` (host)	Single-node KRaft mode (no Zookeeper). Auto-create topics disabled or explicitly initialized with 3 partitions.
-`app`	Go 1.23+ (`alpine` runtime)	`8080`	Labstack Echo v4 HTTP server + `segmentio/kafka-go` client. Serves static frontend assets from `/public`.
+`app`	Go 1.23+ (`alpine` runtime)	`8333` (host and container)	Labstack Echo v4 HTTP server + `segmentio/kafka-go` client. Serves static frontend assets from `/public`.
 `kafka-ui` (optional)	`provectuslabs/kafka-ui`	`8081`	External visual inspection tool for verifying broker partitions, offsets, and consumer lag.
+
+Echo listens on `0.0.0.0:8333`. Docker Compose publishes `8333:8333`
+so a browser on another machine can open `http://<linux-machine-ip>:8333`.
+The Linux host firewall must allow TCP port 8333 from the browser's network.
+
 Repository Layout
 ```text
 kafka-sandbox/
@@ -128,7 +133,7 @@ Reset `fetchTimer = null`.
 Execute `GET /api/messages`, increment the `Fetches` counter, and re-render the Consumer table.
 ---
 6. Acceptance Criteria & Milestones
-[ ] M1 — Infrastructure: `docker compose up` starts Kafka (KRaft) and the Echo server cleanly, auto-creating `sandbox-events` with 3 partitions.
+[ ] M1 — Infrastructure: `docker compose up` starts Kafka (KRaft) and the Echo server cleanly, auto-creating `sandbox-events` with 3 partitions. A browser on another machine can load the app at `http://<linux-machine-ip>:8333`.
 [ ] M2 — Single & Batch Loop: Typing a message and clicking `Send Single (1)` or `Send Batch (5)` writes to Kafka via `POST /api/messages` and populates the local Sent table.
 [ ] M3 — Key Routing Verification: Sending a batch of 5 with a Partition Key (e.g., `order-99`) routes all 5 records to the same partition (`P0`, `P1`, or `P2`) with consecutive offsets; sending a batch with an empty key distributes records across multiple partitions.
 [ ] M4 — Debounced Refresh: Sending a batch of 5 increments `Pokes` by 5 while coalescing into a single `GET /api/messages` fetch after 1 second.
